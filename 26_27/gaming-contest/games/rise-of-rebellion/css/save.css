@@ -1,0 +1,10 @@
+/* Salvataggio / caricamento */
+.savemsg{margin:14px 0 0;font-size:14px;color:var(--green)}
+.savemsg.bad{color:#ff6b57}
+.savemsg[hidden]{display:none}
+#pause .savehint{margin:12px 0 0;font-size:12.5px;color:var(--mute)}
+#loadScr{z-index:60}
+#loadScr .panel{width:min(460px,92vw);text-align:center}
+#loadInfo{margin:6px 0 0;line-height:1.6;color:var(--ink)}
+#loadInfo b{font-family:var(--display);font-size:20px;letter-spacing:.06em;color:#fff}
+#loadInfo span{color:var(--mute);font-size:13px}

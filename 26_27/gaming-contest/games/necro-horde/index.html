@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="it">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Necro Horde</title>
+
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+<div id="crt-overlay"></div>
+<div id="fx-vignette"></div>
+
+<!-- IN-GAME HUD -->
+<div id="hud">
+  <div id="hud-top">
+    <div id="phase-text" class="hud-pill phase-day">GIORNO 1 – 60s</div>
+    <div class="hud-pill">|</div>
+    <div id="wave-text" class="hud-pill">ONDATA 1</div>
+    <div class="hud-pill">|</div>
+    <div id="enemies-text" class="hud-pill">SCHELETRI: 0</div>
+  </div>
+
+  <div id="godmode-badge">GODMODE ATTIVA [T]</div>
+  <div id="toast"></div>
+  <div id="interact-prompt">[<span data-k="interact">E</span>] INTERAGISCI</div>
+  <div id="pointer-lock-banner">CLICCA QUI PER AGGANCIARE IL MOUSE (OPPURE TRASCINA)</div>
+
+  <div id="charge-ring"></div>
+  <div id="crosshair"></div>
+  <div id="hitmarker"></div>
+
+  <div id="hud-bottom-left">
+    <div class="bar-label">
+      <span>INTEGRITÀ</span>
+      <span id="hp-text">100 / 100</span>
+    </div>
+    <div class="bar-outer">
+      <div id="hp-fill"></div>
+    </div>
+
+    <div class="bar-label">
+      <span>SCATTI [SHIFT]</span>
+      <span id="dash-text">3 / 3</span>
+    </div>
+    <div id="dash-pips">
+      <div class="dash-pip"><div class="dash-pip-fill" id="dash-fill-0"></div></div>
+      <div class="dash-pip"><div class="dash-pip-fill" id="dash-fill-1"></div></div>
+      <div class="dash-pip"><div class="dash-pip-fill" id="dash-fill-2"></div></div>
+    </div>
+
+    <div id="bones-display">
+      <canvas id="bone-pixel-icon" width="16" height="16"></canvas>
+      <span>OSSA:</span>
+      <strong id="bones-count" style="color:#ffd15c;">0</strong>
+    </div>
+  </div>
+
+  <div id="hud-bottom-right">
+    <div id="weapon-name">SPADA NORMALE</div>
+    <div id="weapon-variant-tag">EQUIPAGGIATO</div>
+    <div id="weapon-stats" style="font-size:19px; color:#b8b0c8;">DANNO: 35 | PORTATA: ESTESA</div>
+    <div id="inv-slots-bar"></div>
+  </div>
+</div>
+
+<!-- MAIN MENU -->
+<div id="main-menu" class="overlay-screen">
+  <div class="panel-box">
+    <div class="game-title">NECRO HORDE</div>
+    <div id="menu-god-status" style="color:#ff4d4d; font-size:20px; margin-bottom:10px; display:none;">
+      ★ GODMODE SBLOCCATA (PREMI [<span data-k="godmenu">T</span>] IN PARTITA) ★
+    </div>
+    <button class="retro-btn" id="btn-play">GIOCA</button>
+    <button class="retro-btn" id="btn-controls">COMANDI</button>
+    <button class="retro-btn" id="btn-settings">IMPOSTAZIONI</button>
+  </div>
+</div>
+
+<!-- CONTROLS OVERLAY -->
+<div id="settings-menu" class="overlay-screen" style="display:none;">
+  <div class="panel-box">
+    <div class="game-title" style="font-size:22px;">IMPOSTAZIONI</div>
+    <div class="set-tabs">
+      <button class="retro-btn set-tab" data-tab="cam">TELECAMERA</button>
+      <button class="retro-btn set-tab" data-tab="video">VIDEO</button>
+      <button class="retro-btn set-tab" data-tab="keys">TASTI</button>
+    </div>
+    <div class="set-pane" id="set-pane-cam">
+      <div class="set-title">SISTEMA TELECAMERA</div>
+      <button class="retro-btn cam-opt" data-cam="lock" data-label="MOUSE BLOCCATO AL CENTRO">MOUSE BLOCCATO AL CENTRO</button>
+      <button class="retro-btn cam-opt" data-cam="drag" data-label="TIENI PREMUTO IL TASTO DESTRO E TRASCINA">TIENI PREMUTO IL TASTO DESTRO E TRASCINA</button>
+      <button class="retro-btn cam-opt" data-cam="keys" data-label="FRECCE DELLA TASTIERA">FRECCE DELLA TASTIERA</button>
+      <div class="set-title">SENSIBILITÀ</div>
+      <div class="set-row"><input type="range" id="sens-range" min="20" max="350" step="5" value="100"><span id="sens-val">100%</span></div>
+      <div class="set-note">Vale per il mouse e per le frecce della tastiera.</div>
+    </div>
+    <div class="set-pane" id="set-pane-video" style="display:none;">
+      <div class="set-title">PRESTAZIONI</div>
+      <button class="retro-btn" id="btn-fps">MOSTRA FPS: NO</button>
+      <div class="set-note">Mostra in alto a sinistra quanti fotogrammi al secondo fa il gioco.</div>
+    </div>
+    <div class="set-pane" id="set-pane-keys" style="display:none;">
+      <div class="set-title">TASTI (clicca e premi il nuovo tasto)</div>
+      <div id="keys-list"></div>
+      <div class="set-note" id="keys-msg">Se un tasto è già usato, i due comandi si scambiano. Esc annulla. I tasti 1-9, le frecce, Invio e Esc sono fissi.</div>
+      <button class="retro-btn small" id="btn-keys-reset">RIPRISTINA TASTI PREDEFINITI</button>
+    </div>
+    <button class="retro-btn" id="btn-settings-back">INDIETRO</button>
+  </div>
+</div>
+
+<div id="controls-menu" class="overlay-screen" style="display:none;">
+  <div class="panel-box">
+    <div class="game-title" style="font-size:22px;">COMANDI DI BATTAGLIA</div>
+    <div class="controls-grid" id="controls-grid"></div>
+    <div id="controls-tips" style="display:none; margin:12px 0; font-size:18px; color:#d8d0e8; text-align:left;"></div>
+    <button class="retro-btn" id="btn-controls-back">TORNA AL MENU</button>
+  </div>
+</div>
+
+<!-- GAME OVER SCREEN -->
+<div id="gameover-menu" class="overlay-screen" style="display:none;">
+  <div class="panel-box">
+    <div class="game-title" id="gameover-title" style="font-size:28px;">SEI CADUTO</div>
+    <div id="gameover-stats" style="font-size:23px; margin:16px 0; color:#d8d0e8;"></div>
+    <button class="retro-btn" id="btn-restart">RIGIOCA</button>
+    <button class="retro-btn" id="btn-gomenu">MENU PRINCIPALE</button>
+  </div>
+</div>
+
+<!-- GRAVESTONE INSPECTION MODAL -->
+<div id="grave-modal" class="overlay-screen">
+  <div class="panel-box" style="max-width:460px; border-color:#8c879c;">
+    <div class="game-title" style="font-size:16px; color:#d8d4e6;">ISCRIZIONE SULLA LAPIDE</div>
+    <div style="background:#1c1a24; border:2px solid #595566; padding:22px 16px; margin:16px 0; box-shadow:inset 0 0 18px #000;">
+      <div style="font-family:'Press Start 2P', monospace; font-size:18px; color:#ff77aa; margin-bottom:14px; text-shadow:2px 2px 0 #1f0a12;">
+        KASANE TETO
+      </div>
+      <div style="font-size:24px; color:#e6e2f0; font-style:italic;">
+        "An April Fool's Joke"
+      </div>
+    </div>
+    <button class="retro-btn small" id="btn-grave-close">CHIUDI [E / ESC]</button>
+  </div>
+</div>
+
+<!-- DAVE'S CABIN: COMPRA O PARLA -->
+<div id="dave-panel" class="overlay-screen">
+  <div class="panel-box">
+    <div class="game-title" style="font-size:20px; color:#ffd15c;">BANCONE DI DAVE</div>
+    <div id="dave-dialogue">
+      "Benvenuto nella mia baracca, cavaliere. Vuoi fare affari o scambiare due chiacchiere?"
+    </div>
+
+    <!-- Main Choice View: Compra o Parla -->
+    <div id="dave-main-choice">
+      <button class="retro-btn" id="btn-dave-mode-buy">💰 COMPRA ARMI, LANTERNE E POTENZIAMENTI</button>
+      <button class="retro-btn" id="btn-dave-mode-talk">💬 PARLA CON DAVE</button>
+      <button class="retro-btn small danger" id="btn-dave-close-main">ESCI [E / ESC]</button>
+    </div>
+
+    <!-- Buy Submenu -->
+    <div id="dave-buy-menu" style="display:none;">
+      <div class="shop-section-label">ARMI &amp; POTENZIAMENTI</div>
+      <button class="retro-btn small" id="btn-dave-buy-heavysword">COMPRA SPADA PESANTE (45 OSSA)</button>
+      <button class="retro-btn small" id="btn-dave-heal">CURA +50 HP (15 OSSA)</button>
+      <button class="retro-btn small" id="btn-dave-maxhp">VITA MAX +25 (30 OSSA)</button>
+      <button class="retro-btn small" id="btn-dave-dmg">AFFILA ARMA +10 DMG (40 OSSA)</button>
+
+      <div class="shop-section-label">LANTERNE SPECIALI (PREMI [2] PER CAMBIARE)</div>
+      <div id="dave-bow-shop-list"></div>
+      <div id="dave-lantern-shop-list"></div>
+
+      <button class="retro-btn small danger" id="btn-dave-back-1" style="margin-top:12px;">← INDIETRO</button>
+    </div>
+
+    <!-- Talk Submenu -->
+    <div id="dave-talk-menu" style="display:none;">
+      <button class="retro-btn small" id="btn-talk-plague">"Cos'è questa maledizione?"</button>
+      <button class="retro-btn small" id="btn-talk-cemetery">"Parlami del cimitero e degli arcieri."</button>
+      <button class="retro-btn small" id="btn-talk-lanterns">"Cosa significano i nomi delle lanterne?"</button>
+      <button class="retro-btn small" id="btn-talk-baguette" style="display:none; color:#ffd15c; border-color:#ffd15c;">"Ho trovato questa Baguette nel cimitero..."</button>
+      <button class="retro-btn small" id="btn-talk-tips" style="color:#7dff9a; border-color:#7dff9a;">"Hai consigli sui nemici?"</button>
+      <button class="retro-btn small danger" id="btn-dave-back-2">← INDIETRO</button>
+    </div>
+  </div>
+</div>
+
+<!-- GODMODE MENU -->
+<div id="godmode-panel" class="overlay-screen">
+  <div class="panel-box">
+    <div class="game-title" style="font-size:20px; color:#ff4747;">PANNELLO GODMODE</div>
+    <div style="font-size:19px; color:#b8b0c8; margin-top:4px;">
+      Gioco in pausa • Cursore sbloccato • Premi [<span data-k="godmenu">T</span>] per riprendere
+    </div>
+    <div class="god-grid">
+      <button class="retro-btn small" id="god-skip-time" style="grid-column: span 2; border-color:#ffd15c; color:#ffd15c;">
+        ⏭ SALTA FASE (GIORNO / NOTTE)
+      </button>
+      <button class="retro-btn small" id="god-invincible">INVINCIBILITÀ: OFF</button>
+      <button class="retro-btn small" id="god-inf-dash">SCATTI INFINITI: OFF</button>
+      <button class="retro-btn small" id="god-noclip">NOCLIP: OFF</button>
+      <button class="retro-btn small" id="god-fullbright">LUMINOSITÀ MASSIMA: OFF</button>
+      <div style="display:flex;gap:6px;align-items:center;grid-column:1/-1;">
+        <select id="god-give-what" style="background:#14121c;color:#fff;border:2px solid #66f0ff;padding:6px;font-family:inherit;font-size:13px;">
+          <optgroup label="Risorse"><option value="bones">OSSA</option><option value="plates">LASTRE DI METALLO</option><option value="arrows">FRECCE</option><option value="hp">CURA (HP)</option></optgroup>
+          <optgroup label="Spade"><option value="heavy_sword">SPADA PESANTE</option><option value="baguette">BAGUETTE (trasforma le spade)</option><option value="bone_sword">SPADA IN OSSA</option><option value="reinforced_sword">SPADA IN OSSA RINFORZATA</option><option value="fire_sword">SPADA DI FUOCO</option></optgroup>
+          <optgroup label="Arco"><option value="bow">ARCO DI OSSA</option><option value="bow2">DOPPIO ARCO</option><option value="bow3">ARCO TRIPLO</option><option value="bowfast">RICARICA RAPIDA</option></optgroup>
+          <optgroup label="Picconi"><option value="pick_base">PICCONE D'OSSA</option><option value="pick_coal">PICCONE CARBONE FOSSILE</option><option value="pick_cu">PICCONE RAME PURO</option><option value="pick_cube">PICCONE RAME-BERILLIO</option><option value="pick_crystal">PICCONE CRISTALLO PURO</option></optgroup>
+          <optgroup label="Abilità"><option value="trap">TRAPPOLE</option><option value="bomb">BOMBE A FIAMME</option><option value="turret">TORRETTE (senza limite)</option><option value="drone">DRONE</option><option value="djump">DOPPIO SALTO</option><option value="scanner">SCANNER DIGITALE</option></optgroup>
+          <optgroup label="Lanterne"><option value="lanterns">TUTTE LE LANTERNE</option></optgroup>
+        </select>
+        <input id="god-give-qty" type="number" min="0" value="100" style="background:#14121c;color:#fff;border:2px solid #66f0ff;padding:6px;font-family:inherit;font-size:13px;width:120px;">
+        <button class="retro-btn small" id="god-give-btn">DAI</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;grid-column:1/-1;">
+        <select id="god-spawn-what" style="background:#14121c;color:#fff;border:2px solid #66f0ff;padding:6px;font-family:inherit;font-size:13px;"><option value="warrior">SCHELETRO</option><option value="archer">ARCIERE</option><option value="arms">MUTANTE BRACCIA</option><option value="legs">MUTANTE GAMBE</option><option value="armored">SCHELETRO CORAZZATO</option><option value="whisper">SUSSURRATORE</option><option value="demolisher">DEMOLITORE</option><option value="builder">COSTRUTTORE</option><option value="tomb_yellow">LAPIDE GIALLA</option><option value="tomb_orange">LAPIDE ARANCIONE</option><option value="tomb_red">LAPIDE ROSSA</option><option value="tomb_green">LAPIDE VERDE</option><option value="reaper">LA MIETITRICE (boss, max 1)</option></select>
+        <input id="god-spawn-qty" type="number" min="1" value="5" style="background:#14121c;color:#fff;border:2px solid #66f0ff;padding:6px;font-family:inherit;font-size:13px;width:90px;">
+        <button class="retro-btn small" id="god-spawn-btn">SPAWNA DAVANTI A TE</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;grid-column:1/-1;">
+        <select id="god-tip-what" style="background:#14121c;color:#fff;border:2px solid #66f0ff;padding:6px;font-family:inherit;font-size:13px;"><option value="armored">CORAZZATI</option><option value="whisper">SUSSURRATORI</option><option value="demolisher">DEMOLITORI</option><option value="builder">COSTRUTTORI</option></select>
+        <button class="retro-btn small" id="god-tip-btn">CONSIGLIO DI DAVE (alla prossima visita)</button>
+      </div>
+      <button class="retro-btn small" id="god-full-heal">CURA COMPLETA</button>
+      <button class="retro-btn small" id="god-next-wave">ONDATA SUCC. (+1)</button>
+      <button class="retro-btn small danger" id="god-kill-all">ELIMINA SCHELETRI</button>
+      <button class="retro-btn small danger" id="god-kill-boss" style="grid-column:1/-1;">ELIMINA LA MIETITRICE (salta la fase)</button>
+      <button class="retro-btn small" id="god-armor" style="grid-column:1/-1;">ARMATURA O.R.: dammela / toglila</button>
+      <button class="retro-btn small" id="god-epilogue" style="grid-column:1/-1;">PROVA IL FILMATO FINALE</button>
+      <button class="retro-btn small" id="god-lab-go" style="grid-column:1/-1;">LABORATORIO: vai nella stanza</button>
+      <button class="retro-btn small danger" id="god-lab-spawn" style="grid-column:1/-1;">SOVRADOSATO: evocalo (salta la porta)</button>
+      <button class="retro-btn small danger" id="god-lab-kill" style="grid-column:1/-1;">ELIMINA IL SOVRADOSATO (salta la fase)</button>
+      <button class="retro-btn small" id="god-shadow-go" style="grid-column:1/-1;">OMBRA: vai al villaggio (bracieri)</button>
+      <button class="retro-btn small danger" id="god-shadow-spawn" style="grid-column:1/-1;">OMBRA: evocala (salta il rito)</button>
+      <button class="retro-btn small danger" id="god-shadow-sword" style="grid-column:1/-1;">DAMMI ??? (distrugge le altre spade)</button>
+      <button class="retro-btn small" id="god-aby-go" style="grid-column:1/-1;">ABISSO: vai al ponte (miniera)</button>
+      <button class="retro-btn small danger" id="god-aby-enter" style="grid-column:1/-1;">ABISSO: apri il vortice ed entra</button>
+    </div>
+    <button class="retro-btn small" id="god-resume" style="margin-top:14px;">RIPRENDI PARTITA [T]</button>
+  </div>
+</div>
+
+<script src="js/00-error-box.js"></script>
+<script src="lib/three.js"></script>
+<script src="js/01-init-bone-icon.js"></script>
+<script src="js/02-audio.js"></script>
+<script src="js/03-textures.js"></script>
+<script src="js/04-postfx.js"></script>
+<script src="js/05-scene.js"></script>
+<script src="js/06-world.js"></script>
+<script src="js/07-inventory.js"></script>
+<script src="js/08-tower-lake.js"></script>
+<script src="js/09-mine.js"></script>
+<script src="js/10-scanner-events.js"></script>
+<script src="js/11-abilities.js"></script>
+<script src="js/12-enemies.js"></script>
+<script src="js/13-boss-reaper.js"></script>
+<script src="js/14-demolishers-builders.js"></script>
+<script src="js/15-state-input.js"></script>
+<script src="js/16-combat.js"></script>
+<script src="js/17-daynight.js"></script>
+<script src="js/18-dave-shop.js"></script>
+<script src="js/19-loop-hud.js"></script>
+<script src="js/20-menu-lifecycle.js"></script>
+<script src="js/21-mine-boulders.js"></script>
+<script src="js/22-settings.js"></script>
+<script src="js/23-epilogue.js"></script>
+<script src="js/24-fungus.js"></script>
+<script src="js/25-lab.js"></script>
+<script src="js/26-armor.js"></script>
+<script src="js/27-shadow.js"></script>
+<script src="js/28-abyss.js"></script>
+<script src="js/29-base.js"></script>
+<script src="js/30-v35.js"></script>
+</body>
+</html>
